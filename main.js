@@ -335,17 +335,17 @@ galaxyG.add(new THREE.PointLight(0xffd0e8, 60, 30));
 // planet-planet + pesan manis
 const PLANETS = [
   { name: 'Planet Senyum', color: 0xff9ec7, size: 0.34, orbit: 2.4, speed: 0.35, ring: false, emoji: '🩷',
-    msg: 'Kiana, senyummu itu gravitasi paling kuat di semestaku. Sekali kamu senyum, semua bintang muter ke arah kamu.' },
+    msg: 'Kiana, senyummu itu kekuatan. Di hari yang berat pun kamu masih bisa bikin dunia di sekitarmu ikut cerah. Jangan pernah berhenti senyum ya.' },
   { name: 'Planet Peluk', color: 0xffc38d, size: 0.28, orbit: 3.2, speed: 0.28, ring: false, emoji: '🤗',
-    msg: 'Pelukmu itu tempat pulang paling hangat. Kalau semesta terasa dingin, aku cuma mau peluk kamu, Kiana.' },
+    msg: 'Kiana, kalau capek kamu boleh istirahat. Nggak harus kuat terus. Peluk kecil dari semesta buat kamu yang udah berjuang hari ini.' },
   { name: 'Planet Mata', color: 0x8fd8ff, size: 0.4, orbit: 4.1, speed: 0.22, ring: true, emoji: '✨',
-    msg: 'Matamu lebih terang dari semua bintang di galaksi ini. Aku nyasar di dalamnya dan nggak mau pulang.' },
+    msg: 'Kiana, matamu nyimpen banyak mimpi. Jangan takut lihat jauh ke depan: semua yang kamu bayangin itu bisa kamu raih, satu langkah kecil demi satu.' },
   { name: 'Planet Tawa', color: 0xc9a8ff, size: 0.3, orbit: 5.0, speed: 0.17, ring: false, emoji: '😆',
-    msg: 'Ketawamu itu lagu favoritku. Nggak ada planet yang bisa bikin orbit hatiku se-chaos ini selain kamu, Kiana.' },
+    msg: 'Kiana, ketawamu itu obat, buat orang lain dan buat kamu sendiri. Semoga hari-harimu selalu punya alasan buat ketawa lepas.' },
   { name: 'Planet Mimpi', color: 0xa8ffc9, size: 0.36, orbit: 5.9, speed: 0.13, ring: true, emoji: '🌙',
-    msg: 'Semua mimpiku punya satu nama yang sama: masa depan bareng kamu, Kiana.' },
+    msg: 'Kiana, mimpi-mimpimu itu bintang. Nggak semua harus langsung keliatan, yang penting kamu terus jalan. Percaya deh, kamu bakal sampai.' },
   { name: 'Planet Sayang', color: 0xffa8a8, size: 0.32, orbit: 6.8, speed: 0.1, ring: false, emoji: '💖',
-    msg: 'Kalau semesta punya pusat, itu kamu. Semua yang aku sayang muter di sekitar kamu, Kiana.' },
+    msg: 'Kiana, kamu berharga bukan karena apa yang kamu kasih ke orang lain, tapi karena kamu ya kamu. Kamu pantas disayang, termasuk sama dirimu sendiri.' },
 ];
 
 function makeLabel(text) {
@@ -424,15 +424,16 @@ PLANETS.forEach((p, idx) => {
 let actx = null, master = null, musicBoxOn = false;
 let nextNoteTime = 0, noteIndex = 0, musicScheduler = 0;
 
-const BPM = 68;
+const BPM = 96;
 const EIGHTH = 60 / BPM / 2;
 const PROGRESSION = [
-  [261.63, 329.63, 392.0, 523.25],  // C
-  [196.0, 246.94, 293.66, 392.0],    // G
-  [220.0, 261.63, 329.63, 440.0],    // Am
-  [174.61, 220.0, 261.63, 349.23],   // F
+  [261.63, 329.63, 392.0, 493.88], // Cmaj7
+  [220.0, 261.63, 329.63, 392.0],  // Am7
+  [174.61, 220.0, 261.63, 329.63], // Fmaj7
+  [196.0, 246.94, 293.66, 349.23], // G7
 ];
-const PATTERN = [0, 1, 2, 3, 2, 1, 2, 1];
+const MELODY = [0, 2, 3, 2, 1, 3, 2, 4]; // index 4 = oktaf atas
+let melodyBus = null;
 
 function initAudio() {
   if (actx) { actx.resume(); return; }
@@ -440,6 +441,22 @@ function initAudio() {
   master = actx.createGain();
   master.gain.value = 0.35;
   master.connect(actx.destination);
+
+  // echo lembut biar musiknya hangat & dreamy
+  melodyBus = actx.createGain();
+  melodyBus.connect(master);
+  const delay = actx.createDelay();
+  delay.delayTime.value = EIGHTH * 1.5;
+  const feedback = actx.createGain();
+  feedback.gain.value = 0.22;
+  const wet = actx.createGain();
+  wet.gain.value = 0.28;
+  melodyBus.connect(delay);
+  delay.connect(feedback);
+  feedback.connect(delay);
+  delay.connect(wet);
+  wet.connect(master);
+
   nextNoteTime = actx.currentTime + 0.1;
   musicBoxOn = true;
   musicScheduler = setInterval(scheduleMusic, 250);
@@ -452,14 +469,28 @@ function scheduleMusic() {
     const bar = Math.floor(noteIndex / 8) % PROGRESSION.length;
     const step = noteIndex % 8;
     const chord = PROGRESSION[bar];
-    playNote(chord[PATTERN[step]], nextNoteTime, 1.1, 0.085, 'triangle');
-    if (step === 0) playNote(chord[0] / 2, nextNoteTime, 2.8, 0.045, 'sine');
+
+    // melodi utama
+    const idx = MELODY[step];
+    const freq = idx === 4 ? chord[0] * 2 : chord[idx];
+    playNote(freq, nextNoteTime, 0.85, 0.07, 'triangle', melodyBus);
+    if (step % 4 === 2) playNote(chord[2] * 2, nextNoteTime + EIGHTH / 2, 0.5, 0.018, 'sine', melodyBus);
+
+    // bass di ketukan 1 & 3
+    if (step === 0 || step === 4) playNote(chord[0] / 2, nextNoteTime, 1.5, 0.05, 'sine', master);
+
+    // pad akord lembut tiap ganti bar
+    if (step === 0) {
+      playNote(chord[1], nextNoteTime, 3.0, 0.02, 'triangle', master);
+      playNote(chord[2], nextNoteTime, 3.0, 0.016, 'triangle', master);
+    }
+
     nextNoteTime += EIGHTH;
     noteIndex++;
   }
 }
 
-function playNote(freq, t, dur, vol, type = 'triangle') {
+function playNote(freq, t, dur, vol, type = 'triangle', dest = master) {
   const o = actx.createOscillator();
   const g = actx.createGain();
   o.type = type;
@@ -467,7 +498,7 @@ function playNote(freq, t, dur, vol, type = 'triangle') {
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(vol, t + 0.02);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(master);
+  o.connect(g).connect(dest);
   o.start(t);
   o.stop(t + dur + 0.05);
 }
@@ -527,12 +558,13 @@ function openEnvelope() {
   hint.classList.add('hidden');
   initAudio();
 
-  tween(1.2, (k) => { flapPivot.rotation.x = -2.35 * k; });
-  tween(1.3, (k) => {
-    letterG.position.y = lerp(-0.2, 1.05, k);
-    letterG.position.z = lerp(0.02, 0.55, k);
-    letterG.rotation.x = lerp(0, -0.12, k);
-  }, { delay: 0.7 });
+  tween(1.2, (k) => { flapPivot.rotation.x = -2.6 * k; });
+  // surat keluar ke arah penonton (bukan ke atas), jadi nggak nabrak tutup amplop
+  tween(1.4, (k) => {
+    letterG.position.y = lerp(-0.2, 0.1, k);
+    letterG.position.z = lerp(0.02, 1.55, k);
+    letterG.rotation.x = lerp(0, -0.06, k);
+  }, { delay: 0.6 });
   tween(2.2, (k) => { camera.position.z = lerp(7, 5.6, k); });
 
   after(4.0, startFlowers);
@@ -757,9 +789,10 @@ function animate() {
 
   // amplop goyang-goyang lucu
   if (envelopeG.visible && phase !== 'flowers') {
+    const sway = phase === 'envelope' ? 1 : 0.15;
     envelopeG.position.y = Math.sin(time * 1.4) * 0.06;
-    envelopeG.rotation.z = Math.sin(time * 0.9) * 0.02;
-    envelopeG.rotation.y = Math.sin(time * 0.6) * 0.08;
+    envelopeG.rotation.z = Math.sin(time * 0.9) * 0.02 * sway;
+    envelopeG.rotation.y = Math.sin(time * 0.6) * 0.08 * sway;
   }
 
   // hati kecil melayang
