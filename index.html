@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>For You, Kiana 💌</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💌</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #1a0b2e; }
+    body { font-family: 'Quicksand', system-ui, sans-serif; user-select: none; }
+    #app canvas { display: block; }
+
+    .hidden { display: none !important; }
+
+    #hint {
+      position: fixed; left: 50%; bottom: 8%; transform: translateX(-50%);
+      padding: 14px 26px; border-radius: 999px;
+      background: rgba(255, 255, 255, .9); color: #d6336c;
+      font-weight: 700; font-size: 16px; white-space: nowrap;
+      box-shadow: 0 10px 30px rgba(214, 51, 108, .35);
+      animation: pulse 1.8s ease-in-out infinite;
+      backdrop-filter: blur(6px);
+      z-index: 10;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: translateX(-50%) scale(1); }
+      50% { transform: translateX(-50%) scale(1.06); }
+    }
+
+    #hud { position: fixed; top: 14px; right: 14px; display: flex; gap: 10px; z-index: 12; }
+    #hud button {
+      border: 0; cursor: pointer; font-size: 20px;
+      width: 46px; height: 46px; border-radius: 50%;
+      background: rgba(255, 255, 255, .14); color: #fff;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, .25);
+      transition: transform .15s, background .15s;
+      display: grid; place-items: center;
+    }
+    #hud button:hover { transform: scale(1.08); background: rgba(255, 255, 255, .25); }
+    #gameBtn { width: auto !important; border-radius: 999px !important; padding: 0 18px; font-size: 15px; font-weight: 700; }
+
+    #galaxyTitle {
+      position: fixed; top: 5%; left: 50%; transform: translateX(-50%);
+      text-align: center; color: #ffd6ea; z-index: 11; pointer-events: none;
+      opacity: 0; transition: opacity 1.5s ease;
+      text-shadow: 0 0 24px rgba(255, 150, 200, .8);
+      width: 90%;
+    }
+    #galaxyTitle.show { opacity: 1; }
+    #galaxyTitle h1 { font-family: 'Great Vibes', cursive; font-size: clamp(30px, 6vw, 52px); margin: 0; font-weight: 400; }
+    #galaxyTitle p { margin: 6px 0 0; font-size: clamp(12px, 2.6vw, 15px); color: #d8c4ff; opacity: .9; }
+
+    .card {
+      position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      width: min(88vw, 360px);
+      background: linear-gradient(160deg, #fff0f6, #ffe3ef 60%, #fdd7ec);
+      color: #7a2e4d; border-radius: 26px; padding: 28px 26px 24px;
+      box-shadow: 0 24px 70px rgba(255, 105, 165, .45), 0 0 0 2px #ffd1e3;
+      z-index: 25; animation: pop .35s cubic-bezier(.2, 1.4, .4, 1);
+      text-align: center;
+    }
+    @keyframes pop { from { transform: translate(-50%, -46%) scale(.85); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+    .card h2 { font-family: 'Great Vibes', cursive; font-size: 34px; margin: 0 0 10px; color: #d6336c; font-weight: 400; }
+    .card p { margin: 0; font-size: 15.5px; line-height: 1.65; font-weight: 600; }
+    .card .close {
+      position: absolute; top: 12px; right: 12px; border: 0; cursor: pointer;
+      width: 34px; height: 34px; border-radius: 50%;
+      background: #ffe0ec; color: #d6336c; font-weight: 700; font-size: 15px;
+    }
+
+    #gameOverlay { position: fixed; inset: 0; z-index: 40; background: rgba(12, 2, 24, .6); backdrop-filter: blur(4px); }
+    #gameCanvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+    #gameHud {
+      position: absolute; top: 16px; left: 50%; transform: translateX(-50%);
+      color: #fff; font-weight: 700; font-size: 18px; letter-spacing: .5px;
+      background: rgba(255, 255, 255, .12); padding: 10px 22px; border-radius: 999px;
+      backdrop-filter: blur(8px); pointer-events: none;
+    }
+    #gameTip {
+      position: absolute; top: 64px; left: 50%; transform: translateX(-50%);
+      color: #e8d5ff; font-size: 13px; opacity: .85; pointer-events: none; text-align: center; width: 90%;
+    }
+    #gameClose {
+      position: absolute; right: 16px; bottom: 16px; border: 0; cursor: pointer;
+      border-radius: 999px; padding: 10px 20px; font-weight: 700; font-size: 14px;
+      background: rgba(255, 255, 255, .92); color: #7a2e4d;
+    }
+    #gameWin {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      width: min(86vw, 340px); text-align: center;
+      background: linear-gradient(160deg, #fff0f6, #ffe3ef);
+      border-radius: 26px; padding: 30px 26px; color: #7a2e4d;
+      box-shadow: 0 24px 70px rgba(255, 105, 165, .5), 0 0 0 2px #ffd1e3;
+      animation: pop .35s cubic-bezier(.2, 1.4, .4, 1);
+    }
+    #gameWin h2 { font-family: 'Great Vibes', cursive; font-size: 36px; margin: 0 0 8px; color: #d6336c; font-weight: 400; }
+    #gameWin p { margin: 0 0 18px; font-size: 15px; line-height: 1.6; font-weight: 600; }
+    #gameWin button {
+      border: 0; cursor: pointer; border-radius: 999px; padding: 12px 28px;
+      background: #ff77a8; color: #fff; font-weight: 700; font-size: 15px;
+      box-shadow: 0 8px 22px rgba(255, 119, 168, .5);
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <div id="hint">💌 klik amplopnya buat buka</div>
+
+  <div id="hud">
+    <button id="gameBtn" class="hidden" title="Mini game">🕹️ Mini Game</button>
+    <button id="muteBtn" title="Musik">🔊</button>
+  </div>
+
+  <div id="galaxyTitle">
+    <h1>Semesta kecil untuk Kiana</h1>
+    <p>klik tiap planetnya ya ✨</p>
+  </div>
+
+  <div id="planetCard" class="card hidden">
+    <button class="close" id="planetClose">✕</button>
+    <h2 id="planetName"></h2>
+    <p id="planetMsg"></p>
+  </div>
+
+  <div id="gameOverlay" class="hidden">
+    <canvas id="gameCanvas"></canvas>
+    <div id="gameHud"><span id="score">0</span> / 10 ⭐</div>
+    <div id="gameTip">gerakin UFO-nya, tangkap 10 bintang cinta buat Kiana</div>
+    <div id="gameWin" class="hidden">
+      <h2>Kiana menang! 💖</h2>
+      <p>Kamu berhasil nangkap semua bintang cintanya. Aku sayang kamu, Kiana ✨</p>
+      <button id="gameAgain">Main lagi</button>
+    </div>
+    <button id="gameClose">✕ tutup</button>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
